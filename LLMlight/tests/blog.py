@@ -178,4 +178,48 @@ random_scores = {
     "Does it describe an analysis of errors?": np.clip(np.random.normal(5.5, 1.2, 1000), 0, 10),
 }
 
+# %%
+
+# ===================================================
+# Assess the statistical validity for the real scores
+# ===================================================
+
+import numpy as np
+import pandas as pd
+from distfit import distfit
+# real_scores: {question: score}
+# random_scores: {question: [score_1, ..., score_1000]}
+
+results = []
+for question, real_score in real_scores.items():
+    # Scores obtained from randomized theses
+    rand_scores = np.asarray(random_scores[question], dtype=float)
+    rand_scores= rand_scores[np.isfinite(rand_scores)]
+
+    # Fit a distribution and estimate its 95% confidence interval
+    dfit= distfit(distr="popular", alpha=0.05)
+    dfit.fit_transform(rand_scores,  n_boots=100)
+  
+    # Make summary plot
+    dfit.plot_summary()
+
+    # Make the prediction for the real score
+    dfit.predict(real_score)
+
+    # Create the plot
+    dfit.plot(title=question)
+    lower, upper = dfit.model["CII_min_alpha"], dfit.model["CII_max_alpha"]
+
+    # Check whether the real score falls outside the interval
+    outside = real_score < lower or real_score > upper
+    results.append({
+        "question": question,
+        "real_score": real_score,
+        "random_mean": rand_scores.mean(),
+        "ci_lower": lower,
+        "ci_upper": upper,
+        "outside_95_ci": outside,
+    })
+results = pd.DataFrame(results)
+print(results.to_string(index=False))
 
